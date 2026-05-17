@@ -1,0 +1,29 @@
+# Normalize line endings to LF in the repo. Windows contributors will see CRLF
+# locally but the repo stays LF — prevents pointless diffs.
+* text=auto eol=lf
+
+# Shell + launcher scripts must always be LF, even on Windows checkouts.
+*.sh        text eol=lf
+*.command   text eol=lf
+
+# Windows-only launcher must always be CRLF so cmd.exe parses it correctly.
+*.bat       text eol=crlf
+*.cmd       text eol=crlf
+
+# Mark binaries so git doesn't try to diff them.
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.ico       binary
+*.pdf       binary
+*.zip       binary
+*.gz        binary
+*.db        binary
+*.sqlite    binary
+*.xlsx      binary
+*.xls       binary
+
+# Hide lockfile from PR diffs by default — reviewers see "package-lock.json changed"
+# but don't get a 40k-line wall of noise.
+package-lock.json   -diff linguist-generated=true

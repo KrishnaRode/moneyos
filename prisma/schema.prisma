@@ -1,0 +1,312 @@
+// MoneyOS Local - Prisma schema
+// Storage: SQLite (single file on user's laptop)
+// Auth: bcrypt password hashes + HMAC-signed sessions
+// Multi-profile: every data table is scoped by profileId
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model UserProfile {
+  id              String   @id @default(cuid())
+  name            String
+  currency        String   @default("INR")
+  country         String   @default("India")
+  monthlyIncome   Float?
+  incomeRange     String?
+  goals           String?  // JSON array
+  riskPreference  String?
+  mainConcern     String?
+  existingDebts   String?
+  investmentXp    String?
+  coachTone       String?
+  aiMode          String   @default("mock")
+  onboarded       Boolean  @default(false)
+
+  // --- Auth ---
+  passwordHash       String   // bcrypt
+  recoveryCodeHashes String?  // JSON array of bcrypt hashes
+  failedAttempts     Int      @default(0)
+  lockedUntil        DateTime?
+  lastUnlockedAt     DateTime?
+  idleTimeoutMin     Int      @default(15)
+  passwordChangedAt  DateTime @default(now())
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  accounts        Account[]
+  transactions    Transaction[]
+  assets          Asset[]
+  liabilities     Liability[]
+  investments     Investment[]
+  subscriptions   Subscription[]
+  bills           Bill[]
+  loans           Loan[]
+  budgets         Budget[]
+  goalsList       FinancialGoal[]
+  importBatches   ImportBatch[]
+  chatSessions    ChatSession[]
+}
+
+model Account {
+  id             String   @id @default(cuid())
+  profileId      String
+  profile        UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name           String
+  type           String
+  institution    String?
+  openingBalance Float    @default(0)
+  currentBalance Float    @default(0)
+  currency       String   @default("INR")
+  notes          String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  transactions   Transaction[]
+
+  @@index([profileId])
+}
+
+model Transaction {
+  id            String   @id @default(cuid())
+  profileId     String
+  profile       UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  type          String
+  amount        Float
+  currency      String   @default("INR")
+  date          DateTime
+  category      String?
+  subcategory   String?
+  accountId     String?
+  account       Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  paymentMethod String?
+  merchant      String?
+  notes         String?
+  tags          String?
+  isRecurring   Boolean  @default(false)
+  dueDate       DateTime?
+  interestRate  Float?
+  tenureMonths  Int?
+  referenceNo   String?
+  attachmentRef String?
+  importBatchId String?
+  importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([profileId, date])
+  @@index([profileId, type])
+  @@index([profileId, category])
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  group     String
+  icon      String?
+  color     String?
+  createdAt DateTime @default(now())
+}
+
+model Asset {
+  id          String   @id @default(cuid())
+  profileId   String
+  profile     UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name        String
+  type        String
+  value       Float
+  currency    String   @default("INR")
+  acquiredOn  DateTime?
+  notes       String?
+  history     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([profileId])
+}
+
+model Liability {
+  id              String   @id @default(cuid())
+  profileId       String
+  profile         UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name            String
+  type            String
+  principal       Float
+  outstanding     Float
+  interestRate    Float?
+  tenureMonths    Int?
+  emiAmount       Float?
+  startDate       DateTime?
+  endDate         DateTime?
+  lender          String?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([profileId])
+}
+
+model Investment {
+  id           String   @id @default(cuid())
+  profileId    String
+  profile      UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name         String
+  type         String
+  invested     Float
+  currentValue Float
+  units        Float?
+  startDate    DateTime?
+  goalId       String?
+  goal         FinancialGoal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  risk         String?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([profileId])
+}
+
+model Subscription {
+  id          String   @id @default(cuid())
+  profileId   String
+  profile     UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name        String
+  amount      Float
+  currency    String   @default("INR")
+  cycle       String
+  nextRenewal DateTime
+  category    String?
+  active      Boolean  @default(true)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([profileId])
+}
+
+model Bill {
+  id          String   @id @default(cuid())
+  profileId   String
+  profile     UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name        String
+  amount      Float
+  dueDate     DateTime
+  category    String?
+  recurring   Boolean  @default(true)
+  cycle       String?
+  paid        Boolean  @default(false)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([profileId])
+}
+
+model Loan {
+  id           String   @id @default(cuid())
+  profileId    String
+  profile      UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name         String
+  direction    String
+  counterparty String
+  amount       Float
+  outstanding  Float
+  interestRate Float?
+  startDate    DateTime?
+  dueDate      DateTime?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([profileId])
+}
+
+model Budget {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  category  String
+  amount    Float
+  period    String   @default("monthly")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([profileId])
+}
+
+model FinancialGoal {
+  id           String   @id @default(cuid())
+  profileId    String
+  profile      UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name         String
+  targetAmount Float
+  currentAmount Float   @default(0)
+  targetDate   DateTime?
+  priority     String   @default("medium")
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  investments  Investment[]
+
+  @@index([profileId])
+}
+
+model ImportBatch {
+  id           String   @id @default(cuid())
+  profileId    String
+  profile      UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  filename     String
+  source       String
+  rowCount     Int      @default(0)
+  importedAt   DateTime @default(now())
+  status       String   @default("pending")
+  summary      String?
+  rows         ImportRow[]
+  transactions Transaction[]
+
+  @@index([profileId])
+}
+
+model ImportRow {
+  id            String   @id @default(cuid())
+  importBatchId String
+  importBatch   ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  rawData       String
+  mapped        String?
+  status        String   @default("pending")
+  errorMessage  String?
+}
+
+model ChatSession {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title     String   @default("New chat")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  messages  ChatMessage[]
+
+  @@index([profileId])
+}
+
+model ChatMessage {
+  id            String   @id @default(cuid())
+  sessionId     String
+  session       ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role          String
+  content       String
+  meta          String?
+  createdAt     DateTime @default(now())
+}
+
+model AppSetting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
